@@ -21,14 +21,16 @@ skills/
 
 ## Available Skills
 
-| Skill | Purpose |
-| :--- | :--- |
-| [hunting-fishing-forecast](./skills/hunting-fishing-forecast/) | Daily 3-day field meteorology, season-gated shooting hours, NWS marine forecast, and wind-adjusted NOAA tide report (single-file location profile; defaults to Norwood, LA and Terrebonne Parish, LA). |
+| Skill | Category | Purpose |
+| :--- | :--- | :--- |
+| [containerize](./skills/containerize/) | DevOps / Security | Package an existing application repository into a minimal, hardened, vulnerability-scanner-clean Docker Compose stack with `image-builder`, optional `restore-test`, and `verify-stack.sh` (compatible with `automaint` and `vulnscan`). |
+| [hunting-fishing-forecast](./skills/hunting-fishing-forecast/) | Outdoors / Weather | Daily 3-day field meteorology, season-gated shooting hours, NWS marine forecast, and wind-adjusted NOAA tide report (single-file location profile; defaults to Norwood, LA and Terrebonne Parish, LA). |
 
 ## Installation & Usage
 
 ### Using the Agent Skills CLI (`npx skills`)
 ```bash
+npx skills add morellonet/skills --skill containerize
 npx skills add morellonet/skills --skill hunting-fishing-forecast
 ```
 

@@ -108,11 +108,14 @@ class TestAgentSkillsSpec(unittest.TestCase):
                 f"Root README.md does not link to ./skills/{skill_dir.name}/",
             )
 
-            # Every Python script compiles cleanly
+            # Every Python script compiles cleanly and every shell script passes bash -n
             scripts_dir = skill_dir / "scripts"
             if scripts_dir.is_dir():
                 for py_file in scripts_dir.glob("*.py"):
                     py_compile.compile(str(py_file), doraise=True)
+                for sh_file in scripts_dir.glob("*.sh"):
+                    res = subprocess.run(["bash", "-n", str(sh_file)], capture_output=True, text=True)
+                    self.assertEqual(res.returncode, 0, f"Syntax error in {sh_file}: {res.stderr}")
 
     def test_repo_hygiene_and_no_personal_leaks(self):
         self.assertTrue((REPO_ROOT / "LICENSE").is_file())
@@ -129,6 +132,14 @@ class TestAgentSkillsSpec(unittest.TestCase):
             "/home/",
             "@gutsy.com",
             "morello.net",
+            "dogfood",
+            "johnlmorello",
+            "torrents",
+            "/mnt/var/",
+            "reg.mini.dev",
+            "huntlog",
+            "motools",
+            "/var/plex",
             "Exalted Master",
             "Part A",
             "Part B",

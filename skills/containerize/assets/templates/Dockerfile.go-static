@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1.7
+
+ARG GO_BUILD_IMAGE=dhi.io/golang:1-alpine-dev
+ARG STATIC_IMAGE=dhi.io/static:latest
+
+# --- Build stage ----------------------------------------------------------
+FROM ${GO_BUILD_IMAGE} AS build
+
+ARG VERSION=dev
+WORKDIR /src
+
+COPY go.mod go.sum ./
+RUN go mod download && go mod verify
+
+COPY . ./
+ENV CGO_ENABLED=0
+RUN go vet ./... \
+ && go build -trimpath -ldflags "-w -s -X main.version=${VERSION}" -o /out/app . \
+ && mkdir -p /out/data /out/config
+
+# --- Runtime stage --------------------------------------------------------
+FROM ${STATIC_IMAGE}
+
+COPY --from=build /out/app /usr/local/bin/app
+COPY --from=build --chown=65532:65532 /out/data /data
+COPY --from=build --chown=65532:65532 /out/config /config
+
+USER 65532:65532
+EXPOSE 8080
+ENV DATA_DIR=/data LISTEN=:8080
+
+LABEL org.opencontainers.image.title="app" \
+      org.opencontainers.image.description="Containerized Go application"
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
+  CMD ["/usr/local/bin/app", "healthcheck"]
+
+ENTRYPOINT ["/usr/local/bin/app"]
+CMD ["serve"]

@@ -18,3 +18,9 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: Run Agent Skills spec and unit tests
         run: python3 -m unittest discover -s tests -v
+      - name: Lint shell scripts
+        run: |
+          shellcheck \
+            skills/containerize/scripts/verify-stack.sh \
+            skills/containerize/assets/templates/image-builder \
+            skills/containerize/assets/templates/restore-test

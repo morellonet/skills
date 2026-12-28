@@ -1,0 +1,34 @@
+name: app
+# Keep this file mode 644 and .env mode 600.
+services:
+  app:
+    image: app:latest
+    # For locally built images not pushed to a registry, keep pull_policy: never
+    # so automaint / cc.sh -buildupdate does not try to pull from Docker Hub.
+    pull_policy: never
+    container_name: app
+    restart: unless-stopped
+    user: '${PUID:-65532}:${PGID:-65532}'
+    environment:
+      - TZ=${TZ:-UTC}
+    ports:
+      - '${APP_PORT:-8080}:8080'
+    volumes:
+      - ./data:/data
+    tmpfs:
+      - /tmp:uid=${PUID:-65532},gid=${PGID:-65532},size=32m
+    cpus: 1
+    mem_limit: 256m
+    memswap_limit: 256m
+    pids_limit: 64
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+
+ARG ALPINE_RUNTIME=dhi.io/alpine-base:3.23
+ARG ALPINE_BUILD=dhi.io/alpine-base:3.23-dev
+
+FROM ${ALPINE_RUNTIME} AS runtime
+
+# --- Build stage ----------------------------------------------------------
+FROM ${ALPINE_BUILD} AS build
+USER root
+
+# List only the Alpine packages missing from the runtime base.
+ARG PACKAGES="tzdata"
+
+COPY --from=runtime /lib/apk/db/installed /runtime-installed
+
+RUN for try in 1 2 3; do \
+        rm -rf /r && apk add --no-cache --root /r --initdb --keys-dir /etc/apk/keys \
+            --repositories-file /etc/apk/repositories --no-scripts ${PACKAGES} && break; \
+        [ "$try" -lt 3 ] && sleep 5 || exit 1; \
+    done \
+ && sed -n 's/^P://p' /runtime-installed | sort > /have \
+ && awk 'NR==FNR { have[$0]; next } \
+         FNR==1  { RS = ""; ORS = "\n\n" } \
+         { match($0, /(^|\n)P:[^\n]*/); p = substr($0, RSTART, RLENGTH); \
+           sub(/^\n?P:/, "", p); if (!(p in have)) print }' \
+        /have /r/lib/apk/db/installed > /extra-installed \
+ && awk '/^F:/ { d = substr($0, 3) } /^R:/ { f = substr($0, 3); print (d ? d "/" f : f) }' \
+        /extra-installed > /files \
+ && mkdir -p /out/lib/apk/db /out/data /out/config \
+ && tar -C /r -cf - -T /files | tar -C /out -xf - \
+ && cat /runtime-installed /extra-installed > /out/lib/apk/db/installed
+
+# --- Runtime stage --------------------------------------------------------
+FROM ${ALPINE_RUNTIME}
+
+COPY --from=build /out/ /
+# COPY app files here, owned appropriately
+
+LABEL org.opencontainers.image.title="app" \
+      org.opencontainers.image.description="Minimal Alpine application with merged apk database"
+
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/app"]
