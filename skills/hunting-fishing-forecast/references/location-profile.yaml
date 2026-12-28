@@ -5,8 +5,7 @@
 # NOAA tide and sparkline calculations) read their location-specific anchors
 # from this single file.
 #
-# To adapt for inland / freshwater-only use, set `coastal.enabled: false`
-# and remove or ignore the `coastal` block.
+# To adapt for inland / freshwater-only use, set `coastal.enabled: false`.
 # -----------------------------------------------------------------------------
 
 profile:
@@ -15,22 +14,13 @@ profile:
   forecast_days: 3
   season_change_window_days: 7
 
-exclusions:
-  # Locations that must NEVER appear anywhere in headers, rows, notes, or seasons
-  omit_locations:
-    - Baton Rouge
-  # Game species to exclude completely from the coastal section
-  coastal_exclude_species:
-    - deer
-    - dove
-
 weather:
-  primary_provider: Google Weather
-  fallback_provider: Official NWS point hourly and daily forecast (forecast.weather.gov / api.weather.gov)
-  prohibited_providers:
-    - WeatherWorld
-    - WeatherBug
-    - cached search snippets
+  # Use either authoritative source; within any single table, daily extremes
+  # and all hourly checkpoints must come from the exact same provider issuance.
+  preferred_providers:
+    - Google Weather
+    - Official NWS point hourly and daily forecast (api.weather.gov / forecast.weather.gov)
+  single_provider_per_table: true
 
 regulations:
   state_agency: Louisiana Department of Wildlife and Fisheries (LDWF)
@@ -81,7 +71,8 @@ coastal:
   land_weather_fallback: Cocodrie, LA
   nws_marine_product: FZUS54 KLIX
   nws_office: NWS New Orleans/Baton Rouge
-  hunting_coverage: East Zone Waterfowl only
+  hunting_species:
+    - East Zone Waterfowl
   waterfowl_shooting_hours:
     label: Waterfowl (East Zone)
     start_offset_min: -30
@@ -89,8 +80,8 @@ coastal:
     end_offset_min: 0
   extreme_wind_kt: 25
 
-  # Three ordered sub-blocks (never use "Part A / B / C" labels).
-  # `wind_tier` maps each station into the `wind_offset_table` below.
+  # Ordered coastal sub-blocks from inshore launch to offshore waters.
+  # `wind_tier` maps each station into `wind_offset_table` below.
   sub_blocks:
     - id: inside
       name: Inside (Cocodrie)
@@ -147,7 +138,7 @@ coastal:
   # DETERMINISTIC WIND-OFFSET LOOKUP TABLE (feet added to NOAA MLLW prediction)
   # ---------------------------------------------------------------------------
   # Tuned for shallow, south-facing Northern Gulf bays where northerly winds
-  # blow water out (-) and southerly/easterly winds push water in (+).
+  # push water out (-) and southerly/easterly winds pile water in (+).
   #
   # Adapting for other coasts:
   #   - Atlantic / East Coast: E/NE/SE onshore (+) and W/NW offshore (-)

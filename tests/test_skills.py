@@ -1,4 +1,4 @@
-"""Automated Agent Skills spec validator and hunting-fishing-forecast unit tests."""
+"""Automated Agent Skills spec validator, leak guard, and unit tests."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import datetime as dt
 import importlib.util
 import py_compile
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -14,6 +15,7 @@ SKILLS_DIR = REPO_ROOT / "skills"
 HFF_DIR = SKILLS_DIR / "hunting-fishing-forecast"
 FETCH_TIDES_PATH = HFF_DIR / "scripts" / "fetch_tides.py"
 PROFILE_PATH = HFF_DIR / "references" / "location-profile.yaml"
+SAMPLE_OUTPUT_PATH = HFF_DIR / "assets" / "sample-output.md"
 
 
 def _load_fetch_tides():
@@ -89,13 +91,15 @@ class TestAgentSkillsSpec(unittest.TestCase):
                 f"SKILL.md in {skill_dir.name} exceeds 500-line progressive disclosure guideline",
             )
 
-            # Relative markdown links to local references/ or scripts/ must exist
-            for rel in re.findall(r"\]\(\./((?:references|scripts|assets)/[^)#]+)\)", text):
-                target = skill_dir / rel
-                self.assertTrue(
-                    target.exists(),
-                    f"Broken relative link ./{rel} in {skill_dir.name}/SKILL.md",
-                )
+            # Relative links in SKILL.md and README.md must resolve to existing files
+            for doc_path in (skill_md_path, readme_path):
+                doc_text = doc_path.read_text(encoding="utf-8")
+                for rel in re.findall(r"\]\(\./((?:references|scripts|assets)/[^)#]+)\)", doc_text):
+                    target = skill_dir / rel
+                    self.assertTrue(
+                        target.exists(),
+                        f"Broken relative link ./{rel} in {doc_path.relative_to(REPO_ROOT)}",
+                    )
 
             # Root README lists the skill
             self.assertIn(
@@ -110,7 +114,7 @@ class TestAgentSkillsSpec(unittest.TestCase):
                 for py_file in scripts_dir.glob("*.py"):
                     py_compile.compile(str(py_file), doraise=True)
 
-    def test_repo_hygiene(self):
+    def test_repo_hygiene_and_no_personal_leaks(self):
         self.assertTrue((REPO_ROOT / "LICENSE").is_file())
         self.assertTrue((REPO_ROOT / ".gitignore").is_file())
         self.assertFalse(
@@ -120,9 +124,36 @@ class TestAgentSkillsSpec(unittest.TestCase):
         for p in REPO_ROOT.rglob(".DS_Store"):
             self.fail(f"Found macOS .DS_Store file: {p}")
 
+        forbidden = [
+            "/Users/",
+            "/home/",
+            "@gutsy.com",
+            "morello.net",
+            "Exalted Master",
+            "Part A",
+            "Part B",
+            "Part C",
+            "WeatherWorld",
+            "WeatherBug",
+        ]
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=REPO_ROOT,
+            text=True,
+        ).splitlines()
+        for rel in tracked:
+            if not rel or rel == "tests/test_skills.py":
+                continue
+            p = REPO_ROOT / rel
+            if not p.is_file() or p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+                continue
+            text = p.read_text(encoding="utf-8", errors="ignore")
+            for pat in forbidden:
+                self.assertNotIn(pat, text, f"Forbidden pattern {pat!r} found in {rel}")
+
 
 class TestHuntingFishingForecast(unittest.TestCase):
-    """Offline unit tests for location-profile.yaml and scripts/fetch_tides.py."""
+    """Offline unit tests for location-profile.yaml, sample output, and fetch_tides.py."""
 
     @classmethod
     def setUpClass(cls):
@@ -133,8 +164,9 @@ class TestHuntingFishingForecast(unittest.TestCase):
         prof = self.ft._parse_yaml_stdlib(raw)
         self.assertEqual(prof["profile"]["timezone"], "America/Chicago")
         self.assertEqual(prof["profile"]["forecast_days"], 3)
-        self.assertIn("Baton Rouge", prof["exclusions"]["omit_locations"])
+        self.assertTrue(prof["weather"]["single_provider_per_table"])
         self.assertTrue(prof["coastal"]["enabled"])
+        self.assertEqual(prof["coastal"]["hunting_species"], ["East Zone Waterfowl"])
 
         blocks = prof["coastal"]["sub_blocks"]
         self.assertEqual(len(blocks), 3)
@@ -147,6 +179,22 @@ class TestHuntingFishingForecast(unittest.TestCase):
             ["Inside (Cocodrie)", "Islands (Timbalier)", "Offshore"],
         )
         self.assertEqual(len(prof["coastal"]["wind_offset_table"]), 6)
+
+    def test_sample_output_and_preview_assets_conform(self):
+        self.assertTrue(SAMPLE_OUTPUT_PATH.is_file())
+        self.assertTrue((HFF_DIR / "assets" / "gemini-preview-inland.png").is_file())
+        self.assertTrue((HFF_DIR / "assets" / "gemini-preview-coastal.png").is_file())
+
+        sample = SAMPLE_OUTPUT_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("~", sample)
+        self.assertNotIn("http://", sample)
+        self.assertNotIn("https://", sample)
+        self.assertIn("Lunar State:", sample)
+        self.assertIn("### Norwood, LA (Deer Area 4)", sample)
+        self.assertIn("#### Inside (Cocodrie)", sample)
+        self.assertIn("#### Islands (Timbalier)", sample)
+        self.assertIn("#### Offshore", sample)
+        self.assertIn("### Season Changes (Next 7 Days:", sample)
 
     def test_wind_parsing_and_offset_lookup(self):
         prof = self.ft.load_profile(PROFILE_PATH)
@@ -249,7 +297,6 @@ class TestHuntingFishingForecast(unittest.TestCase):
 
         md = self.ft.render_markdown(report)
         self.assertNotIn("~", md)
-        self.assertNotIn("Part A", md)
         self.assertIn("Inside (Cocodrie)", md)
         self.assertIn("Islands (Timbalier)", md)
         self.assertIn("Offshore", md)
