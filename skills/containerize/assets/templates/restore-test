@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# restore-test: invoked by automaint's weekly restore test with the restored
+# snapshot directory as $1. Verify the restored data can start or pass checks.
+set -euo pipefail
+
+DEST="${1:?usage: restore-test <restored-stack-dir>}"
+cd "$DEST"
+
+docker compose config -q
+
+# Example: start the app against restored ./data on an ephemeral port and
+# verify its healthcheck, then tear it down cleanly.
+# trap 'docker compose -p "restore-test-$$" down -v >/dev/null 2>&1 || true' EXIT
+# APP_PORT=0 docker compose -p "restore-test-$$" up -d --wait
+echo "restore-test passed for $(basename "$DEST")"

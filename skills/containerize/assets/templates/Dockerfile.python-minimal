@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1.7
+
+ARG PYTHON_RUNTIME=dhi.io/python:3-alpine3.23
+ARG PYTHON_BUILD=dhi.io/python:3-alpine3.23-dev
+
+FROM ${PYTHON_RUNTIME} AS runtime
+
+# --- Build stage ----------------------------------------------------------
+FROM ${PYTHON_BUILD} AS build
+USER root
+
+WORKDIR /src
+COPY requirements.txt ./
+RUN apk add --no-cache tzdata \
+ && pip install --no-cache-dir --prefix=/deps -r requirements.txt \
+ && mkdir -p /out/data /out/config
+
+# --- Runtime stage --------------------------------------------------------
+FROM ${PYTHON_RUNTIME}
+
+COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=build /deps /usr/local
+COPY --from=build --chown=65532:65532 /out/ /
+COPY . /app
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
+
+LABEL org.opencontainers.image.title="app" \
+      org.opencontainers.image.description="Minimal Python application"
+
+USER 65532:65532
+WORKDIR /app
+EXPOSE 8080
+ENTRYPOINT ["python3", "/app/main.py"]
