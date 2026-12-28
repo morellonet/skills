@@ -1,0 +1,204 @@
+# Location Profile for hunting-fishing-forecast
+# -----------------------------------------------------------------------------
+# EDIT THIS FILE to adapt the skill to your own hunting and fishing areas.
+# Both SKILL.md (for AI agents) and scripts/fetch_tides.py (for deterministic
+# NOAA tide and sparkline calculations) read their location-specific anchors
+# from this single file.
+#
+# To adapt for inland / freshwater-only use, set `coastal.enabled: false`
+# and remove or ignore the `coastal` block.
+# -----------------------------------------------------------------------------
+
+profile:
+  name: louisiana-norwood-terrebonne
+  timezone: America/Chicago
+  forecast_days: 3
+  season_change_window_days: 7
+
+exclusions:
+  # Locations that must NEVER appear anywhere in headers, rows, notes, or seasons
+  omit_locations:
+    - Baton Rouge
+  # Game species to exclude completely from the coastal section
+  coastal_exclude_species:
+    - deer
+    - dove
+
+weather:
+  primary_provider: Google Weather
+  fallback_provider: Official NWS point hourly and daily forecast (forecast.weather.gov / api.weather.gov)
+  prohibited_providers:
+    - WeatherWorld
+    - WeatherBug
+    - cached search snippets
+
+regulations:
+  state_agency: Louisiana Department of Wildlife and Fisheries (LDWF)
+  federal_agency: NOAA Fisheries (Gulf of Mexico reef fish / offshore regulations)
+
+# -----------------------------------------------------------------------------
+# INLAND / HUNTING LOCATIONS
+# -----------------------------------------------------------------------------
+inland_locations:
+  - id: norwood
+    display_name: Norwood, LA (Deer Area 4)
+    weather_query: Norwood, LA
+    county_or_parish: East Feliciana Parish
+    zones:
+      - LDWF Deer Area 4
+      - East Zone Waterfowl
+      - North Zone Dove
+    shooting_hours:
+      - label: Deer and Small Game
+        short_label: Dr
+        start_offset_min: -30
+        end_anchor: sunset
+        end_offset_min: 30
+        verify_splits:
+          - archery
+          - primitive firearms
+          - firearms with dogs
+          - still-hunt firearms
+      - label: Waterfowl (East Zone)
+        short_label: D
+        start_offset_min: -30
+        end_anchor: sunset
+        end_offset_min: 0
+        notes: Check for Light Goose Conservation Order hours when applicable
+      - label: Dove (North Zone)
+        short_label: Dv
+        start_offset_min: -30
+        end_anchor: sunset
+        end_offset_min: 0
+
+# -----------------------------------------------------------------------------
+# COASTAL / MARINE & FISHING REGION
+# -----------------------------------------------------------------------------
+coastal:
+  enabled: true
+  display_name: Terrebonne, LA
+  land_weather_anchor: Dulac, LA
+  land_weather_fallback: Cocodrie, LA
+  nws_marine_product: FZUS54 KLIX
+  nws_office: NWS New Orleans/Baton Rouge
+  hunting_coverage: East Zone Waterfowl only
+  waterfowl_shooting_hours:
+    label: Waterfowl (East Zone)
+    start_offset_min: -30
+    end_anchor: sunset
+    end_offset_min: 0
+  extreme_wind_kt: 25
+
+  # Three ordered sub-blocks (never use "Part A / B / C" labels).
+  # `wind_tier` maps each station into the `wind_offset_table` below.
+  sub_blocks:
+    - id: inside
+      name: Inside (Cocodrie)
+      marine_zone: GMZ541
+      marine_zone_label: Terrebonne Bay
+      include_land_weather: true
+      include_waterfowl_hours: true
+      include_bay_seas: false
+      include_offshore_seas: false
+      wind_tier: inside
+      station:
+        id: "8762928"
+        name: Cocodrie, LA
+        lat: 29.2450
+        lon: -90.6617
+        type: harmonic_reference
+        live_calibration: true
+
+    - id: islands
+      name: Islands (Timbalier)
+      marine_zone: GMZ541
+      marine_zone_label: Terrebonne Bay
+      include_land_weather: false
+      include_waterfowl_hours: false
+      include_bay_seas: true
+      include_offshore_seas: false
+      wind_tier: islands
+      station:
+        id: "8762675"
+        name: Timbalier Island, Timbalier Bay, LA
+        lat: 29.0783
+        lon: -90.5250
+        type: subordinate
+        live_calibration: false
+
+    - id: offshore
+      name: Offshore
+      marine_zone: GMZ551
+      marine_zone_label: Coastal waters out to 20 nm
+      include_land_weather: false
+      include_waterfowl_hours: false
+      include_bay_seas: false
+      include_offshore_seas: true
+      wind_tier: offshore
+      station:
+        id: "8763506"
+        name: Raccoon Point, Isles Dernieres, LA
+        lat: 29.0517
+        lon: -90.9617
+        type: outer_coast_lead
+        live_calibration: false
+
+  # ---------------------------------------------------------------------------
+  # DETERMINISTIC WIND-OFFSET LOOKUP TABLE (feet added to NOAA MLLW prediction)
+  # ---------------------------------------------------------------------------
+  # Tuned for shallow, south-facing Northern Gulf bays where northerly winds
+  # blow water out (-) and southerly/easterly winds push water in (+).
+  #
+  # Adapting for other coasts:
+  #   - Atlantic / East Coast: E/NE/SE onshore (+) and W/NW offshore (-)
+  #   - Pacific / West Coast:  W/SW onshore (+) and E/NE offshore (-)
+  #   - High-amplitude tidal bays (6-10+ ft): scale magnitudes down accordingly
+  #
+  # 16-point compass bucket mapping:
+  #   N_GROUP: N, NNE, NNW, NE, NW
+  #   S_GROUP: S, SSE, SSW, SE, SW
+  #   E_GROUP: E, ENE, ESE
+  #   W_GROUP: W, WNW, WSW
+  # ---------------------------------------------------------------------------
+  wind_offset_table:
+    - min_kt: 0
+      max_kt: 5
+      N_GROUP: { inside: 0.0, islands: 0.0, offshore: 0.0 }
+      S_GROUP: { inside: 0.0, islands: 0.0, offshore: 0.0 }
+      E_GROUP: { inside: 0.0, islands: 0.0, offshore: 0.0 }
+      W_GROUP: { inside: 0.0, islands: 0.0, offshore: 0.0 }
+
+    - min_kt: 6
+      max_kt: 9
+      N_GROUP: { inside: -0.1, islands: -0.1, offshore: -0.1 }
+      S_GROUP: { inside: 0.1, islands: 0.1, offshore: 0.1 }
+      E_GROUP: { inside: 0.1, islands: 0.1, offshore: 0.0 }
+      W_GROUP: { inside: 0.0, islands: 0.0, offshore: 0.0 }
+
+    - min_kt: 10
+      max_kt: 14
+      N_GROUP: { inside: -0.3, islands: -0.2, offshore: -0.2 }
+      S_GROUP: { inside: 0.2, islands: 0.2, offshore: 0.1 }
+      E_GROUP: { inside: 0.2, islands: 0.2, offshore: 0.1 }
+      W_GROUP: { inside: -0.1, islands: -0.1, offshore: 0.0 }
+
+    - min_kt: 15
+      max_kt: 19
+      N_GROUP: { inside: -0.5, islands: -0.4, offshore: -0.3 }
+      S_GROUP: { inside: 0.4, islands: 0.3, offshore: 0.2 }
+      E_GROUP: { inside: 0.4, islands: 0.3, offshore: 0.2 }
+      W_GROUP: { inside: -0.2, islands: -0.2, offshore: -0.1 }
+
+    - min_kt: 20
+      max_kt: 24
+      N_GROUP: { inside: -0.8, islands: -0.6, offshore: -0.5 }
+      S_GROUP: { inside: 0.7, islands: 0.5, offshore: 0.4 }
+      E_GROUP: { inside: 0.6, islands: 0.5, offshore: 0.3 }
+      W_GROUP: { inside: -0.4, islands: -0.3, offshore: -0.2 }
+
+    - min_kt: 25
+      max_kt: 999
+      N_GROUP: { inside: -1.2, islands: -0.9, offshore: -0.7 }
+      S_GROUP: { inside: 1.0, islands: 0.8, offshore: 0.6 }
+      E_GROUP: { inside: 0.8, islands: 0.6, offshore: 0.4 }
+      W_GROUP: { inside: -0.6, islands: -0.4, offshore: -0.3 }
